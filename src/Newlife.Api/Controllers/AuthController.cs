@@ -32,6 +32,7 @@ public sealed class AuthController(AuthService authService, ICurrentUser current
 
     [HttpPost("logout")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout(LogoutRequest request, CancellationToken cancellationToken)
     {

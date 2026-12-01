@@ -26,6 +26,8 @@ public sealed class HubtelCallbackService(
 {
     public const string CallbackSourceIp = "108.129.40.25";
 
+    private const int MaxStoredPayloadLength = 64 * 1024;
+
     public async Task<CallbackResult> ProcessCheckoutCallbackAsync(
         string rawJson,
         string? sourceIp,
@@ -54,7 +56,7 @@ public sealed class HubtelCallbackService(
             ReceivedAt = DateTime.UtcNow,
             SourceIp = sourceIp,
             ClientReference = clientReference,
-            Payload = rawJson
+            Payload = TruncatePayload(rawJson)
         };
 
         db.Set<HubtelCallbackLog>().Add(log);
@@ -117,7 +119,7 @@ public sealed class HubtelCallbackService(
             ReceivedAt = DateTime.UtcNow,
             SourceIp = sourceIp,
             ClientReference = clientReference,
-            Payload = rawJson
+            Payload = TruncatePayload(rawJson)
         };
 
         db.Set<HubtelCallbackLog>().Add(log);
@@ -223,7 +225,7 @@ public sealed class HubtelCallbackService(
             ReceivedAt = DateTime.UtcNow,
             SourceIp = sourceIp,
             ClientReference = clientReference,
-            Payload = rawJson,
+            Payload = TruncatePayload(rawJson),
             ProcessingResult = result,
             ProcessedAt = DateTime.UtcNow
         });
@@ -232,8 +234,12 @@ public sealed class HubtelCallbackService(
     }
 
     private static bool IsAllowedIp(string? sourceIp)
-        => string.Equals(sourceIp, CallbackSourceIp, StringComparison.Ordinal)
-           || sourceIp is ("::1" or "127.0.0.1" or "null");
+        => string.Equals(sourceIp, CallbackSourceIp, StringComparison.Ordinal);
+
+    private static string TruncatePayload(string rawJson)
+        => rawJson.Length <= MaxStoredPayloadLength
+            ? rawJson
+            : rawJson[..MaxStoredPayloadLength];
 
     private static JsonDocument? TryParse(string rawJson)
     {

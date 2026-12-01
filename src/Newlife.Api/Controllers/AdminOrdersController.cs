@@ -26,6 +26,7 @@ public sealed class AdminOrdersController(AdminOrderService adminOrderService) :
         => Ok(await adminOrderService.GetDetailAsync(orderNumber, cancellationToken));
 
     [HttpPost("{orderNumber}/refund")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType<AdminOrderResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<AdminOrderResponse>> Refund(
         string orderNumber,

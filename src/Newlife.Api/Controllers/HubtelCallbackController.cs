@@ -14,7 +14,10 @@ public sealed class HubtelCallbackController(
     HubtelCallbackService callbackService,
     IOptions<HubtelOptions> options) : ControllerBase
 {
+    private const int MaxCallbackBytes = 256 * 1024;
+
     [HttpPost("callback")]
+    [RequestSizeLimit(MaxCallbackBytes)]
     public async Task<IActionResult> Callback(
         [FromQuery] string? token,
         CancellationToken cancellationToken)
@@ -32,6 +35,7 @@ public sealed class HubtelCallbackController(
     }
 
     [HttpPost("refund-callback")]
+    [RequestSizeLimit(MaxCallbackBytes)]
     public async Task<IActionResult> RefundCallback(
         [FromQuery] string? token,
         CancellationToken cancellationToken)

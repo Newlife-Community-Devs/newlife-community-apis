@@ -191,10 +191,10 @@ if (rateLimitingEnabled)
                 AutoReplenishment = true
             }));
 
-        AddIpPolicy(options, "auth", permitLimit: 5, window: TimeSpan.FromMinutes(1));
         AddIpPolicy(options, "prayer-submit", permitLimit: 5, window: TimeSpan.FromMinutes(10));
         AddIpPolicy(options, "orders", permitLimit: 10, window: TimeSpan.FromMinutes(1));
         AddIpPolicy(options, "ping", permitLimit: 3, window: TimeSpan.FromMinutes(1));
+        AddAuthPolicy(options, permitLimit: 5, window: TimeSpan.FromMinutes(1));
     });
 }
 
@@ -225,6 +225,47 @@ app.UseRouting();
 app.UseStaticFiles();
 if (rateLimitingEnabled)
 {
+    // The auth policy partitions on the login email or refresh token from
+    // the request body instead of the client IP: behind the platform proxy
+    // RemoteIpAddress collapses to shared proxy addresses, which would turn
+    // the per-IP bucket into one global bucket. EnableBuffering lets MVC
+    // bind the same body again afterwards.
+    app.Use(async (context, next) =>
+    {
+        if (HttpMethods.IsPost(context.Request.Method)
+            && context.Request.Path.StartsWithSegments("/api/v1/auth")
+            && context.Request.ContentLength is null or <= 10_000)
+        {
+            try
+            {
+                context.Request.EnableBuffering();
+                using var reader = new StreamReader(
+                    context.Request.Body, Encoding.UTF8, leaveOpen: true);
+                var body = await reader.ReadToEndAsync();
+                context.Request.Body.Position = 0;
+
+                using var document = JsonDocument.Parse(body);
+                foreach (var propertyName in new[] { "email", "Email", "refreshToken", "RefreshToken" })
+                {
+                    if (document.RootElement.TryGetProperty(propertyName, out var value)
+                        && value.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(value.GetString()))
+                    {
+                        context.Items["AuthPartitionKey"] = value.GetString()!.Trim().ToLowerInvariant();
+                        break;
+                    }
+                }
+            }
+            catch
+            {
+                // Malformed body: MVC binding will reject it; the
+                // partition falls back to the client IP.
+            }
+        }
+
+        await next();
+    });
+
     app.UseRateLimiter();
 }
 app.UseAuthentication();
@@ -281,6 +322,18 @@ static void AddIpPolicy(RateLimiterOptions options, string name, int permitLimit
             QueueLimit = 0,
             AutoReplenishment = true
         }));
+
+static void AddAuthPolicy(RateLimiterOptions options, int permitLimit, TimeSpan window)
+    => options.AddPolicy("auth", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            (context.Items["AuthPartitionKey"] as string) ?? ClientKey(context),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = window,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
 
 static bool IsAllowedOrigin(string origin, string[] allowedOrigins, bool allowVercelPreviews)
 {

@@ -64,6 +64,36 @@ public sealed class RefundsTests(NoRateLimitApiFactory factory) : IClassFixture<
     }
 
     [Fact]
+    public async Task EventManager_cannot_refund_orders()
+    {
+        var admin = await AdminClientAsync();
+
+        var email = $"manager-{Guid.NewGuid():N}@newlife.test";
+        var create = await admin.PostAsJsonAsync("/api/v1/admin/users", new
+        {
+            email,
+            fullName = "Event Manager",
+            password = "ManagerPass123",
+            roles = new[] { "EventManager" }
+        });
+        create.EnsureSuccessStatusCode();
+
+        var managerClient = factory.CreateClient();
+        var tokens = await AuthTestHelpers.LoginAsync(managerClient, email, "ManagerPass123");
+        managerClient.WithBearer(tokens.AccessToken);
+
+        var (order, _) = await CreatePaidOrderAsync(admin);
+
+        // EventManager keeps read access for ticketing operations...
+        var list = await managerClient.GetAsync("/api/v1/admin/orders");
+        list.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // ...but refunding (money movement) is Admin-only.
+        var refund = await managerClient.PostAsJsonAsync($"/api/v1/admin/orders/{order.OrderNumber}/refund", new { });
+        refund.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task Immediate_hubtel_rejection_returns_409()
     {
         var admin = await AdminClientAsync();
