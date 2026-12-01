@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: newlife
       POSTGRES_PASSWORD: newlife_dev
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,9 +18,10 @@ services:
   api:
     build: .
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      JWT__SigningKey: "dev-only-signing-key-0123456789abcdef0123456789abcdef0123456789abcdef"
       ConnectionStrings__Default: "Host=db;Port=5432;Database=newlife;Username=newlife;Password=newlife_dev"
       Database__RunMigrationsOnStartup: "true"
       Hubtel__EnforceCallbackIp: "false"

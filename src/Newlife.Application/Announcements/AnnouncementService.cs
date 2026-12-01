@@ -4,6 +4,7 @@ using Newlife.Application.Common.Exceptions;
 using Newlife.Application.Common.Interfaces;
 using Newlife.Application.Common.Models;
 using Newlife.Domain.Entities;
+using Newlife.Application.Common.Searching;
 
 namespace Newlife.Application.Announcements;
 
@@ -60,10 +61,10 @@ public sealed class AnnouncementService(IAppDbContext db)
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = $"%{query.Search.Trim().ToLowerInvariant()}%";
+            var pattern = LikePattern.FromSearch(query.Search);
             source = source.Where(announcement =>
-                EF.Functions.Like(announcement.Title.ToLower(), pattern)
-                || EF.Functions.Like(announcement.Body.ToLower(), pattern));
+                EF.Functions.Like(announcement.Title.ToLower(), pattern, LikePattern.EscapeCharacter)
+                || EF.Functions.Like(announcement.Body.ToLower(), pattern, LikePattern.EscapeCharacter));
         }
 
         var totalCount = await source.CountAsync(cancellationToken);

@@ -281,6 +281,13 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+if (!app.Environment.IsDevelopment()
+    && !string.Equals(builder.Configuration["Storage:Provider"], "R2", StringComparison.OrdinalIgnoreCase))
+{
+    app.Logger.LogCritical(
+        "Storage:Provider is not 'R2' in production - media uploads will not function.");
+}
+
 app.MapControllers();
 app.MapHealthChecks("/health", new HealthCheckOptions
 {

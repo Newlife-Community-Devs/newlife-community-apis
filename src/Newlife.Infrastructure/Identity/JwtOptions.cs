@@ -10,7 +10,9 @@ public sealed class JwtOptions
 
     public string SigningKey { get; set; } = string.Empty;
 
-    public int AccessTokenMinutes { get; set; } = 60;
+    // Short-lived on purpose: refresh rotation already handles renewal, and
+    // a shorter window bounds the damage of a leaked or stale-role token.
+    public int AccessTokenMinutes { get; set; } = 15;
 
     public int RefreshTokenDays { get; set; } = 30;
 

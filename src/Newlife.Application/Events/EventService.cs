@@ -7,6 +7,7 @@ using Newlife.Application.Common.Models;
 using Newlife.Application.Events.DTOs;
 using Newlife.Application.Orders;
 using Newlife.Domain.Entities;
+using Newlife.Application.Common.Searching;
 
 namespace Newlife.Application.Events;
 
@@ -92,10 +93,10 @@ public sealed class EventService(IAppDbContext db, TicketAvailability ticketAvai
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = $"%{query.Search.Trim().ToLowerInvariant()}%";
+            var pattern = LikePattern.FromSearch(query.Search);
             source = source.Where(evt =>
-                EF.Functions.Like(evt.Title.ToLower(), pattern)
-                || EF.Functions.Like(evt.Slug.ToLower(), pattern));
+                EF.Functions.Like(evt.Title.ToLower(), pattern, LikePattern.EscapeCharacter)
+                || EF.Functions.Like(evt.Slug.ToLower(), pattern, LikePattern.EscapeCharacter));
         }
 
         if (query.Published.HasValue)
@@ -187,6 +188,14 @@ public sealed class EventService(IAppDbContext db, TicketAvailability ticketAvai
     {
         var evt = await FindAdminAsync(id, cancellationToken);
 
+        if (await db.Set<Order>().AnyAsync(order => order.EventId == evt.Id, cancellationToken)
+            || await db.Set<Ticket>().AnyAsync(ticket => ticket.EventId == evt.Id, cancellationToken))
+        {
+            throw new ConflictException(
+                "event.in_use",
+                "Events with orders or issued tickets cannot be deleted. Unpublish them instead.");
+        }
+
         var types = await db.Set<TicketType>()
             .Where(type => type.EventId == evt.Id)
             .ToListAsync(cancellationToken);
@@ -251,6 +260,13 @@ public sealed class EventService(IAppDbContext db, TicketAvailability ticketAvai
     {
         var type = await FindTicketTypeAsync(id, cancellationToken);
 
+        if (request.Quantity < type.StockReserved)
+        {
+            throw new ConflictException(
+                "ticket_type.quantity_below_reserved",
+                $"Quantity cannot be lower than the {type.StockReserved} tickets already reserved.");
+        }
+
         type.Name = request.Name.Trim();
         type.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
         type.Price = request.Price;
@@ -268,6 +284,14 @@ public sealed class EventService(IAppDbContext db, TicketAvailability ticketAvai
     public async Task DeleteTicketTypeAsync(Guid id, CancellationToken cancellationToken)
     {
         var type = await FindTicketTypeAsync(id, cancellationToken);
+
+        if (await db.Set<OrderItem>().AnyAsync(item => item.TicketTypeId == type.Id, cancellationToken)
+            || await db.Set<Ticket>().AnyAsync(ticket => ticket.TicketTypeId == type.Id, cancellationToken))
+        {
+            throw new ConflictException(
+                "ticket_type.in_use",
+                "Ticket types that are sold or reserved cannot be deleted. Deactivate them instead.");
+        }
 
         db.Set<TicketType>().Remove(type);
         await db.SaveChangesAsync(cancellationToken);

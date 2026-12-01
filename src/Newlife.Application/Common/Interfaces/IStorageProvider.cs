@@ -10,7 +10,7 @@ public interface IStorageProvider
         TimeSpan expiry,
         CancellationToken cancellationToken);
 
-    Task<bool> ExistsAsync(string key, CancellationToken cancellationToken);
+    Task<StoredObject?> FindAsync(string key, CancellationToken cancellationToken);
 
     Task DeleteAsync(string key, CancellationToken cancellationToken);
 

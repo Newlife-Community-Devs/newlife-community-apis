@@ -7,6 +7,7 @@ using Newlife.Application.Common.Models;
 using Newlife.Application.Orders.DTOs;
 using Newlife.Domain.Entities;
 using Newlife.Domain.Enums;
+using Newlife.Application.Common.Searching;
 
 namespace Newlife.Application.Orders;
 
@@ -24,12 +25,12 @@ public sealed class AdminOrderService(
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = $"%{query.Search.Trim().ToLowerInvariant()}%";
+            var pattern = LikePattern.FromSearch(query.Search);
             source = source.Where(order =>
-                EF.Functions.Like(order.OrderNumber.ToLower(), pattern)
-                || EF.Functions.Like(order.BuyerEmail.ToLower(), pattern)
-                || EF.Functions.Like(order.BuyerPhone.ToLower(), pattern)
-                || EF.Functions.Like(order.BuyerFullName.ToLower(), pattern));
+                EF.Functions.Like(order.OrderNumber.ToLower(), pattern, LikePattern.EscapeCharacter)
+                || EF.Functions.Like(order.BuyerEmail.ToLower(), pattern, LikePattern.EscapeCharacter)
+                || EF.Functions.Like(order.BuyerPhone.ToLower(), pattern, LikePattern.EscapeCharacter)
+                || EF.Functions.Like(order.BuyerFullName.ToLower(), pattern, LikePattern.EscapeCharacter));
         }
 
         if (!string.IsNullOrWhiteSpace(query.Status))

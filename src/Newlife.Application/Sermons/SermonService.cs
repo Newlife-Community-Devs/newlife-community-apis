@@ -4,6 +4,7 @@ using Newlife.Application.Common.Interfaces;
 using Newlife.Application.Common.Models;
 using Newlife.Application.Sermons.DTOs;
 using Newlife.Domain.Entities;
+using Newlife.Application.Common.Searching;
 
 namespace Newlife.Application.Sermons;
 
@@ -64,8 +65,8 @@ public sealed class SermonService(IAppDbContext db, IPodcastFeedClient feedClien
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = $"%{query.Search.Trim().ToLowerInvariant()}%";
-            source = source.Where(episode => EF.Functions.Like(episode.Title.ToLower(), pattern));
+            var pattern = LikePattern.FromSearch(query.Search);
+            source = source.Where(episode => EF.Functions.Like(episode.Title.ToLower(), pattern, LikePattern.EscapeCharacter));
         }
 
         var totalCount = await source.CountAsync(cancellationToken);

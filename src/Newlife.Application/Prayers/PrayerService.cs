@@ -4,6 +4,7 @@ using Newlife.Application.Common.Interfaces;
 using Newlife.Application.Common.Models;
 using Newlife.Application.Prayers.DTOs;
 using Newlife.Domain.Entities;
+using Newlife.Application.Common.Searching;
 
 namespace Newlife.Application.Prayers;
 
@@ -68,11 +69,11 @@ public sealed class PrayerService(IAppDbContext db)
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = $"%{query.Search.Trim().ToLowerInvariant()}%";
+            var pattern = LikePattern.FromSearch(query.Search);
             source = source.Where(prayer =>
-                EF.Functions.Like(prayer.Content.ToLower(), pattern)
-                || (prayer.Title != null && EF.Functions.Like(prayer.Title.ToLower(), pattern))
-                || (prayer.SubmitterName != null && EF.Functions.Like(prayer.SubmitterName.ToLower(), pattern)));
+                EF.Functions.Like(prayer.Content.ToLower(), pattern, LikePattern.EscapeCharacter)
+                || (prayer.Title != null && EF.Functions.Like(prayer.Title.ToLower(), pattern, LikePattern.EscapeCharacter))
+                || (prayer.SubmitterName != null && EF.Functions.Like(prayer.SubmitterName.ToLower(), pattern, LikePattern.EscapeCharacter)));
         }
 
         source = query.Status switch

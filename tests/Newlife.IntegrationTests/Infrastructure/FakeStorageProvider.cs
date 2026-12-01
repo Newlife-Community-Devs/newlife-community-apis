@@ -8,7 +8,7 @@ public sealed class FakeStorageProvider : IStorageProvider
 {
     private readonly ConcurrentDictionary<string, byte[]> _objects = new();
 
-    public void Upload(string key) => _objects[key] = [1, 2, 3];
+    public void Upload(string key) => _objects[key] = [0xFF, 0xD8, 0xFF, 0xE0];
 
     public IReadOnlyCollection<string> Keys => _objects.Keys.ToArray();
 
@@ -28,8 +28,10 @@ public sealed class FakeStorageProvider : IStorageProvider
             expiresAt));
     }
 
-    public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken)
-        => Task.FromResult(_objects.ContainsKey(key));
+    public Task<StoredObject?> FindAsync(string key, CancellationToken cancellationToken)
+        => Task.FromResult(_objects.TryGetValue(key, out var bytes)
+            ? new StoredObject(bytes.Length, bytes)
+            : null);
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {

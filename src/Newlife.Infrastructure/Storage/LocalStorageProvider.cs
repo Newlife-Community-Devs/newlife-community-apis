@@ -28,8 +28,24 @@ public sealed class LocalStorageProvider(IWebHostEnvironment environment, IHttpC
         return Task.FromResult(upload);
     }
 
-    public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken)
-        => Task.FromResult(File.Exists(GetLocalPath(key)));
+    public Task<StoredObject?> FindAsync(string key, CancellationToken cancellationToken)
+    {
+        var path = GetLocalPath(key);
+        if (!File.Exists(path))
+        {
+            return Task.FromResult<StoredObject?>(null);
+        }
+
+        using var stream = File.OpenRead(path);
+        using var memory = new MemoryStream();
+        var buffer = new byte[16];
+        var read = stream.Read(buffer, 0, buffer.Length);
+        memory.Write(buffer, 0, read);
+
+        return Task.FromResult<StoredObject?>(new StoredObject(
+            new FileInfo(path).Length,
+            memory.ToArray()));
+    }
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {

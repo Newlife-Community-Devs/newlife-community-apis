@@ -51,16 +51,28 @@ public sealed class R2StorageProvider(IOptions<StorageOptions> options) : IStora
             expiresAt));
     }
 
-    public async Task<bool> ExistsAsync(string key, CancellationToken cancellationToken)
+    public async Task<StoredObject?> FindAsync(string key, CancellationToken cancellationToken)
     {
         try
         {
-            await _client.GetObjectMetadataAsync(_r2.BucketName, key, cancellationToken);
-            return true;
+            var metadata = await _client.GetObjectMetadataAsync(_r2.BucketName, key, cancellationToken);
+
+            using var response = await _client.GetObjectAsync(new GetObjectRequest
+            {
+                BucketName = _r2.BucketName,
+                Key = key,
+                ByteRange = new ByteRange(0, 15)
+            }, cancellationToken);
+
+            using var stream = response.ResponseStream;
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory, cancellationToken);
+
+            return new StoredObject(metadata.ContentLength, memory.ToArray());
         }
         catch (AmazonS3Exception exception) when (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            return false;
+            return null;
         }
     }
 

@@ -12,12 +12,20 @@ public sealed class AuthService(
     IAppDbContext db,
     IJwtTokenService jwtTokenService)
 {
+    // Dummy user + hash used to equalize login timing for unknown emails.
+    private static readonly PasswordHasher<AdminUser> timingHasher = new();
+    private static readonly AdminUser timingUser = new() { Email = "timing@newlife.local" };
+    private static readonly string timingHash = timingHasher.HashPassword(timingUser, "timing-equalization");
+
     public async Task<AuthTokensResponse> LoginAsync(LoginRequest request, string? ipAddress, CancellationToken cancellationToken)
     {
         var user = await userManager.FindByEmailAsync(request.Email);
 
         if (user is null)
         {
+            // Burn the same PBKDF2 work CheckPasswordAsync would so the
+            // response time cannot be used to enumerate valid emails.
+            timingHasher.VerifyHashedPassword(timingUser, timingHash, request.Password);
             throw new UnauthorizedException("auth.invalid_credentials", "Invalid email or password.");
         }
 

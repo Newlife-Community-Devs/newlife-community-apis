@@ -36,15 +36,30 @@ public sealed class DevUploadsController(IWebHostEnvironment environment) : Cont
 
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
 
-        await using (var stream = System.IO.File.Create(target))
+        // Reject oversize bodies before touching the disk, and abort
+        // mid-stream if a lying Content-Length lets one through, so a
+        // single request cannot fill the disk before being checked.
+        if (Request.ContentLength is > MaxBytes)
         {
-            await Request.Body.CopyToAsync(stream, cancellationToken);
+            return StatusCode(StatusCodes.Status413PayloadTooLarge, new { error = "File exceeds 10 MB." });
         }
 
-        if (new FileInfo(target).Length > MaxBytes)
+        var total = 0L;
+        var buffer = new byte[81920];
+        await using (var stream = System.IO.File.Create(target))
         {
-            System.IO.File.Delete(target);
-            return StatusCode(StatusCodes.Status413PayloadTooLarge, new { error = "File exceeds 10 MB." });
+            int read;
+            while ((read = await Request.Body.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                total += read;
+                if (total > MaxBytes)
+                {
+                    await stream.DisposeAsync();
+                    System.IO.File.Delete(target);
+                    return StatusCode(StatusCodes.Status413PayloadTooLarge, new { error = "File exceeds 10 MB." });
+                }
+                await stream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            }
         }
 
         return NoContent();
