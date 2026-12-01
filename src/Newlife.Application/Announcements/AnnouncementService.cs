@@ -138,6 +138,7 @@ public sealed class AnnouncementService(IAppDbContext db)
             announcement.Title,
             announcement.Body,
             announcement.IsPinned,
+            announcement.IsPublished,
             announcement.PublishAt,
             announcement.ExpiresAt,
             announcement.CreatedAt);

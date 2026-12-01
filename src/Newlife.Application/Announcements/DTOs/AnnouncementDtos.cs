@@ -15,6 +15,7 @@ public sealed record AnnouncementResponse(
     string Title,
     string Body,
     bool IsPinned,
+    bool IsPublished,
     DateTime? PublishAt,
     DateTime? ExpiresAt,
     DateTime CreatedAt);
